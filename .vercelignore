@@ -1,0 +1,8 @@
+# Not part of the site: keep them out of deployments.
+.tools
+.claude
+*.pdf
+# Built or installed on Vercel itself (the CLI skips these anyway; listed so an upload can never include them).
+.next
+node_modules
+*.tsbuildinfo
