@@ -16,7 +16,7 @@ export default function RefundsPage() {
         <p>Nothing is on sale yet, so there is nothing to refund. Joining the waitlist is free.</p>
         <h2>Leaving the waitlist</h2>
         <p>
-          Message us &ldquo;remove me&rdquo; and we take you off the list. <ContactLine message="remove me" />
+          Email us &ldquo;remove me&rdquo; and we take you off the list. <ContactLine message="remove me" />
         </p>
         <h2>When orders open</h2>
         <p>Our refund, replacement and cancellation policy will be published on this page before the first paid order.</p>

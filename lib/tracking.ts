@@ -184,7 +184,7 @@ export function track(name: string, params?: Record<string, string | number | bo
 }
 
 /** Fire once per confirmed NEW waitlist sign-up (not when someone who is already on the list submits again). */
-export function trackLead({ eventId, channel }: { eventId?: string; channel?: string }) {
+export function trackLead({ eventId }: { eventId?: string }) {
   try {
     if (pixelOn && window.fbq && !adsOff()) {
       if (eventId) window.fbq("track", "Lead", {}, { eventID: eventId });
@@ -193,5 +193,5 @@ export function trackLead({ eventId, channel }: { eventId?: string; channel?: st
   } catch {
     /* never let analytics break the page */
   }
-  track("waitlist_signup", { channel: channel || "unknown" });
+  track("waitlist_signup");
 }

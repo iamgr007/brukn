@@ -2,14 +2,14 @@
 
 // A short form for collaborations and bulk orders.
 // It does not store anything on the site: it writes the message and hands it to
-// WhatsApp or the visitor's email app, where they press send. Nothing is collected here.
+// the visitor's email app, where they press send. Nothing is collected here.
 
 import { useState, type FormEvent } from "react";
 import { track } from "@/lib/tracking";
 
 const topics = ["Collaboration", "Bulk order", "Something else"];
 
-export function ContactForm({ whatsappNumber, email }: { whatsappNumber: string; email: string }) {
+export function ContactForm({ email }: { email: string }) {
   const [error, setError] = useState("");
 
   function compose(form: HTMLFormElement) {
@@ -28,15 +28,10 @@ export function ContactForm({ whatsappNumber, email }: { whatsappNumber: string;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const via = submitter?.value === "email" || !whatsappNumber ? "email" : "whatsapp";
     const msg = compose(event.currentTarget);
     if (!msg) return;
-    track("contact_start", { via, topic: msg.topic });
-    window.location.href =
-      via === "whatsapp"
-        ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg.text)}`
-        : `mailto:${email}?subject=${encodeURIComponent(`BRUKN: ${msg.topic}`)}&body=${encodeURIComponent(msg.text)}`;
+    track("contact_start", { via: "email", topic: msg.topic });
+    window.location.href = `mailto:${email}?subject=${encodeURIComponent(`BRUKN: ${msg.topic}`)}&body=${encodeURIComponent(msg.text)}`;
   }
 
   return (
@@ -68,18 +63,11 @@ export function ContactForm({ whatsappNumber, email }: { whatsappNumber: string;
         {error}
       </p>
       <div className="form__actions">
-        {whatsappNumber ? (
-          <button className="btn btn--wide" type="submit" name="via" value="whatsapp">
-            Continue in WhatsApp
-          </button>
-        ) : null}
-        {email ? (
-          <button className={whatsappNumber ? "btn btn--wide btn--ghost" : "btn btn--wide"} type="submit" name="via" value="email">
-            Continue in email
-          </button>
-        ) : null}
+        <button className="btn btn--wide" type="submit">
+          Continue in email
+        </button>
       </div>
-      <p className="field__hint">This opens your {whatsappNumber && email ? "WhatsApp or email app" : whatsappNumber ? "WhatsApp" : "email app"} with the message ready. You press send there.</p>
+      <p className="field__hint">This opens your email app with the message ready. You press send there.</p>
     </form>
   );
 }

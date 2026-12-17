@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { mainNav, policyNav } from "@/lib/nav";
-import { site, whatsappUrl } from "@/lib/site";
+import { site } from "@/lib/site";
 
 export function SiteFooter() {
-  const wa = whatsappUrl();
   return (
     <footer className="site-footer">
       <div className="wrap">
@@ -34,13 +33,6 @@ export function SiteFooter() {
                 <li>
                   <a href={site.instagramUrl} rel="noopener noreferrer">
                     Instagram
-                  </a>
-                </li>
-              ) : null}
-              {wa ? (
-                <li>
-                  <a href={wa} rel="noopener noreferrer">
-                    WhatsApp
                   </a>
                 </li>
               ) : null}

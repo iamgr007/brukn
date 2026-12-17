@@ -4,13 +4,15 @@
 -- first sign-up. It is here so the structure is written down, and for setting up a
 -- database by hand (Neon console > SQL Editor). Safe to run more than once.
 
--- One row per person. "contact" is +91XXXXXXXXXX or a lower-case email, and is unique,
--- so signing up twice never creates a second place in the queue.
+-- New sign-ups require both a phone number and a lower-case email. "contact" and
+-- "channel" are retained for existing rows; new rows use email as the unique contact key.
 CREATE TABLE IF NOT EXISTS waitlist_signups (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name            text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
   channel         text        NOT NULL CHECK (channel IN ('whatsapp', 'email')),
   contact         text        NOT NULL CHECK (char_length(contact) BETWEEN 5 AND 254),
+  phone           text,
+  email           text,
   consent_version text        NOT NULL,              -- which wording they agreed to (see waitlist_consent_text)
   consent_at      timestamptz NOT NULL DEFAULT now(),
   utm_source      text,                               -- campaign tags from the link they arrived on
@@ -28,6 +30,12 @@ CREATE TABLE IF NOT EXISTS waitlist_signups (
   sheet_synced_at timestamptz,                        -- set once the Google Sheet has the row
   CONSTRAINT waitlist_signups_contact_key UNIQUE (contact)
 );
+
+-- Forward migration for tables created before phone and email were collected together.
+ALTER TABLE waitlist_signups ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE waitlist_signups ADD COLUMN IF NOT EXISTS email text;
+UPDATE waitlist_signups SET phone = contact WHERE phone IS NULL AND channel = 'whatsapp';
+UPDATE waitlist_signups SET email = contact WHERE email IS NULL AND channel = 'email';
 
 CREATE INDEX IF NOT EXISTS waitlist_signups_unsynced_idx
   ON waitlist_signups (id) WHERE sheet_synced_at IS NULL;
@@ -54,7 +62,7 @@ CREATE TABLE IF NOT EXISTS waitlist_consent_text (
 -- ---------------------------------------------------------------------------------
 
 -- Everyone in order, with the number they were shown:
---   SELECT row_number() OVER (ORDER BY id) AS position, name, channel, contact, created_at
+--   SELECT row_number() OVER (ORDER BY id) AS position, name, phone, email, created_at
 --   FROM waitlist_signups ORDER BY id;
 
 -- Sign-ups by source and campaign:
@@ -62,12 +70,13 @@ CREATE TABLE IF NOT EXISTS waitlist_consent_text (
 --   FROM waitlist_signups GROUP BY 1, 2 ORDER BY 3 DESC;
 
 -- Someone asks to be removed (then delete their row in the Google Sheet too):
---   DELETE FROM waitlist_signups WHERE contact = '+919876543210';
+--   DELETE FROM waitlist_signups WHERE email = 'person@example.com';
 
 -- Before launch: delete your own test rows so that "You're number N" is true:
---   DELETE FROM waitlist_signups WHERE contact LIKE '%@example.com';
+--   DELETE FROM waitlist_signups WHERE email LIKE '%@example.com';
 
 -- Bringing an older list across (keeps their order; edit the SELECT to match the old table):
---   INSERT INTO waitlist_signups (name, channel, contact, consent_version, created_at)
---   SELECT name, 'whatsapp', phone, 'imported', joined_at FROM old_waitlist ORDER BY joined_at
+--   INSERT INTO waitlist_signups (name, channel, contact, phone, email, consent_version, created_at)
+--   SELECT name, 'email', email, phone, email, 'imported', joined_at
+--   FROM old_waitlist WHERE email IS NOT NULL ORDER BY joined_at
 --   ON CONFLICT (contact) DO NOTHING;

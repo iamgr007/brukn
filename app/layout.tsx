@@ -7,9 +7,8 @@ import { RevealRoot } from "@/components/RevealRoot";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Tracking } from "@/components/Tracking";
-import { WaFloat } from "@/components/WaFloat";
 import { MODE_SCRIPT } from "@/lib/mode-script";
-import { site, whatsappUrl } from "@/lib/site";
+import { site } from "@/lib/site";
 import { figtree, playfair, playfairItalic } from "./fonts";
 
 // Site-wide defaults. Each page adds its own title, description, address and share card (lib/seo.ts).
@@ -38,7 +37,6 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  const wa = whatsappUrl();
   return (
     <html lang="en-IN" data-mode="plain" className={`${playfair.variable} ${playfairItalic.variable} ${figtree.variable}`} suppressHydrationWarning>
       <head>
@@ -52,7 +50,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
-        {wa ? <WaFloat href={wa} /> : null}
         <div className="veil" data-veil aria-hidden="true" />
         <RevealRoot />
         <Tracking metaPixelId={site.metaPixelId} />

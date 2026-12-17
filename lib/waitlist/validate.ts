@@ -1,8 +1,6 @@
 // Validation shared by the waitlist form (browser) and the API route (server),
 // so both always agree on what a valid sign-up is.
 
-export type Channel = "whatsapp" | "email";
-
 export const NAME_MAX = 80;
 export const EMAIL_MAX = 254;
 
@@ -48,7 +46,8 @@ export function cleanName(raw: unknown): string | null {
 /** Error codes the API can answer with. The words people see live in `messages` below. */
 export type WaitlistError =
   | "invalid_name"
-  | "invalid_contact"
+  | "invalid_phone"
+  | "invalid_email"
   | "consent_required"
   | "too_fast"
   | "blocked"
@@ -60,7 +59,7 @@ export type WaitlistError =
 
 export const messages = {
   name: "Please tell us your name.",
-  phone: "Please enter a 10-digit Indian mobile number, or switch to Email.",
+  phone: "Please enter a valid 10-digit Indian mobile number.",
   email: "Please enter a valid email address.",
   consent: "Please tick the box so we are allowed to message you.",
   rateLimited: "Too many sign-ups from this network in the last hour. Please try again a little later.",

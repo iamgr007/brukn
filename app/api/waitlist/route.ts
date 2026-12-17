@@ -12,7 +12,7 @@
 import { after } from "next/server";
 import { sendMetaLead, sha256Hex, syncSheet } from "@/lib/waitlist/feeds";
 import { consentVersionKnown, countHit, saveSignup, WaitlistUnavailableError } from "@/lib/waitlist/store";
-import { cleanName, messages, normaliseEmail, normaliseIndianMobile, type Channel, type WaitlistError } from "@/lib/waitlist/validate";
+import { cleanName, messages, normaliseEmail, normaliseIndianMobile, type WaitlistError } from "@/lib/waitlist/validate";
 import { site } from "@/lib/site";
 
 // From the form appearing to submit, as the page reports it. It only stops naive scripts: anything that builds
@@ -27,7 +27,7 @@ const CAMPAIGN_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"
 
 type Outcome =
   | { ok: true; created: boolean; position: number; eventId: string }
-  | { ok: false; status: number; error: WaitlistError; channel?: Channel };
+  | { ok: false; status: number; error: WaitlistError };
 
 const fail = (status: number, error: WaitlistError): Outcome => ({ ok: false, status, error });
 
@@ -68,7 +68,7 @@ async function handle(request: Request, formPost: boolean): Promise<Outcome> {
   if (!b) return fail(400, "bad_request");
 
   // 3. Bot traps. They answer with a visible error, never a pretend success, so a real person who
-  //    trips one can try again or use WhatsApp, and no sign-up is lost silently.
+  //    trips one can try again, and no sign-up is lost silently.
   if (String(b.trap ?? "").trim() !== "") return fail(400, "blocked");
   // A form post comes from someone whose page script had not started, so there is no timer to check.
   if (!formPost && !(Number(b.elapsedMs) >= MIN_FILL_MS)) return fail(400, "too_fast");
@@ -76,9 +76,10 @@ async function handle(request: Request, formPost: boolean): Promise<Outcome> {
   // 4. Validate and normalise.
   const name = cleanName(b.name);
   if (!name) return fail(400, "invalid_name");
-  const channel: Channel | null = b.channel === "whatsapp" || b.channel === "email" ? b.channel : null;
-  const contact = channel === "whatsapp" ? normaliseIndianMobile(b.contact) : channel === "email" ? normaliseEmail(b.contact) : null;
-  if (!channel || !contact) return { ok: false, status: 400, error: "invalid_contact", channel: channel ?? undefined };
+  const phone = normaliseIndianMobile(b.phone);
+  if (!phone) return fail(400, "invalid_phone");
+  const email = normaliseEmail(b.email);
+  if (!email) return fail(400, "invalid_email");
   if (b.consent !== true) return fail(400, "consent_required");
   const consentVersion = typeof b.consentVersion === "string" ? b.consentVersion : "";
   if (!/^[\w.-]{1,32}$/.test(consentVersion)) return fail(400, "bad_request");
@@ -108,8 +109,8 @@ async function handle(request: Request, formPost: boolean): Promise<Outcome> {
   };
   const saved = await saveSignup({
     name,
-    channel,
-    contact,
+    phone,
+    email,
     consentVersion,
     eventId: crypto.randomUUID(),
     utmSource: text("utm_source"),
@@ -155,26 +156,10 @@ function fromJson(raw: string): Record<string, unknown> | null {
 /** The form's own field names (see components/WaitlistForm.tsx), mapped onto the JSON shape. */
 function fromForm(raw: string, referer: string | null): Record<string, unknown> {
   const f = new URLSearchParams(raw);
-  let channel = f.get("channel");
-  const phone = (f.get("phone") ?? "").trim();
-  const email = (f.get("email") ?? "").trim();
-  let contact = channel === "email" ? email : phone;
-  // Before the page script starts, both boxes are sent, and only CSS swaps them on screen (a browser
-  // without :has() shows both). So if the box the switch names is empty, take the one that was filled,
-  // and read its channel from it.
-  if (!contact) {
-    if (channel === "email" && phone) {
-      contact = phone;
-      channel = phone.includes("@") ? "email" : "whatsapp";
-    } else if (channel !== "email" && email) {
-      contact = email;
-      channel = "email";
-    }
-  }
   const b: Record<string, unknown> = {
     name: f.get("name") ?? "",
-    channel,
-    contact,
+    phone: f.get("phone") ?? "",
+    email: f.get("email") ?? "",
     consent: f.get("consent") === "yes",
     consentVersion: f.get("consentVersion") ?? "",
     trap: f.get("contact_me_by_fax_only") ?? "",
@@ -208,7 +193,8 @@ function formPostPage(outcome: Outcome): Response {
   } else {
     const byCode: Partial<Record<WaitlistError, string>> = {
       invalid_name: messages.name,
-      invalid_contact: outcome.channel === "email" ? messages.email : messages.phone,
+      invalid_phone: messages.phone,
+      invalid_email: messages.email,
       consent_required: messages.consent,
       rate_limited: messages.rateLimited,
       stale_page: messages.stale,

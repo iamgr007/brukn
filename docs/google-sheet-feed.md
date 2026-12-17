@@ -19,16 +19,16 @@ The sheet holds personal data. Share it with named people only, never "anyone wi
 
 ```bash
 curl -sS -L "PASTE-THE-EXEC-URL" -H 'content-type: application/json' \
-  -d '{"secret":"PASTE-THE-SECRET","rows":[{"id":"0","joined_ist":"2026-12-04 18:00","name":"=1+1","channel":"whatsapp","contact":"+919876543210","utm_content":"120210985123450123"}]}'
+  -d '{"secret":"PASTE-THE-SECRET","rows":[{"id":"0","joined_ist":"2026-12-04 18:00","name":"=1+1","phone":"+919876543210","email":"person@example.com","utm_content":"120210985123450123"}]}'
 # expect {"ok":true,"ids":["0"]}
 ```
 
 (There is no `-X POST` on purpose: Apps Script answers with a redirect that has to be followed with a GET.)
 
-Now look at the new row. The name cell must show the text `=1+1`, not `2`, the contact must show `+919876543210`, not a number, and utm_content must show all 18 digits of `120210985123450123`.
+Now look at the new row. The name cell must show the text `=1+1`, not `2`, the phone must show `+919876543210`, not a number, and utm_content must show all 18 digits of `120210985123450123`.
 Delete the test row afterwards.
 
-The script refuses to write if the target tab's first row is not the expected column list. If the tab is empty, it creates that header row. The site sends at most 50 unsynced rows per request and retries unconfirmed rows after a later sign-up.
+If the tab is empty, the script creates the expected header row. If it has the previous `channel`/`contact` headers, the script migrates those rows into the phone/email columns before syncing. Any other header is rejected rather than overwritten. The site sends at most 50 unsynced rows per request and retries unconfirmed rows after a later sign-up.
 
 ## Removing someone
 

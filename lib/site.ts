@@ -10,7 +10,7 @@ export type Quote = { text: string; name: string };
 
 export const site = {
   name: "BRUKN",
-  // The site's public address: canonical links, the sitemap, share previews and the "Tell a friend" link.
+  // The site's public address: canonical links, the sitemap and share previews.
   // 1. NEXT_PUBLIC_SITE_URL, if it is set.
   // 2. On Vercel: the project's production domain, which Vercel fills in at build time. That is the custom
   //    domain once one is added (from the next deployment on), otherwise the .vercel.app address, so links
@@ -29,13 +29,6 @@ export const site = {
   tagline: "Real dessert. One mug. Two minutes.",
 
   // --- Contact ---------------------------------------------------------------
-  // WhatsApp number in international format, digits only (no "+" or spaces).
-  // Example for an Indian number: "919876543210". Empty = no WhatsApp buttons anywhere.
-  whatsappNumber: "",
-  whatsappMessage: "Hi BRUKN! I have a question.",
-  // Text for the "Tell a friend" button shown after someone joins the waitlist.
-  shareMessage:
-    "I just joined the BRUKN waitlist. A warm chocolate fudge cake you make in your own mug. Have a look:",
   instagramUrl: "", // e.g. "https://www.instagram.com/yourhandle/"
   email: "", // e.g. "hello@brukn.in"
 
@@ -45,7 +38,7 @@ export const site = {
   postalAddress: "", // business address, shown on the privacy page (the law asks for it)
   // The named person who answers privacy questions and "remove me" requests.
   privacyContactName: "",
-  policyUpdated: "4 December 2026",
+  policyUpdated: "17 December 2026",
 
   // --- Tracking ----------------------------------------------------------------
   // Meta Pixel ID (digits only). Set NEXT_PUBLIC_META_PIXEL_ID on Vercel, or type it here.
@@ -81,12 +74,3 @@ export const site = {
 
 /** "Our story" exists (page and menu links) once the founder's words are in `site.story`. */
 export const hasStory = () => site.story.some((p) => p.trim().length > 0);
-
-export const hasWhatsapp = () => site.whatsappNumber.replace(/\D/g, "").length > 0;
-
-/** wa.me click-to-chat link with a pre-filled message. Empty string when no number is set. */
-export function whatsappUrl(text: string = site.whatsappMessage): string {
-  const digits = site.whatsappNumber.replace(/\D/g, "");
-  if (!digits) return "";
-  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
-}

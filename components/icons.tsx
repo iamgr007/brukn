@@ -44,19 +44,6 @@ export function Check(props: IconProps) {
   );
 }
 
-export function Chat(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" strokeWidth={1.8} {...line} {...props}>
-      <path d="M20.5 11.6a8.5 8.5 0 0 1-12.6 7.4L3.5 20.5l1.5-4.3A8.5 8.5 0 1 1 20.5 11.6z" />
-      <path
-        d="M9.2 8.3c-.3 1 .2 2.6 1.6 4s3 1.9 4 1.6l.9-.9c.2-.2.2-.5 0-.7l-1.1-1.1c-.2-.2-.5-.2-.7 0l-.5.5c-.6-.2-1.6-1.2-1.8-1.8l.5-.5c.2-.2.2-.5 0-.7L10.9 7.3c-.2-.2-.5-.2-.7 0z"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
-  );
-}
-
 export function Mail(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" strokeWidth={1.8} {...line} {...props}>

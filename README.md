@@ -48,7 +48,6 @@ The 3D falls back by itself:
 
 | Field | Shows up as |
 |---|---|
-| `whatsappNumber` | WhatsApp buttons, the floating chat button, and "message us" after a sign-up |
 | `instagramUrl`, `email` | Footer and Contact page |
 | `fssaiLicence` | Footer, once the licence is issued |
 | `legalName`, `postalAddress`, `privacyContactName` | Policy pages. The privacy law asks for these. |
@@ -77,7 +76,7 @@ The Privacy, Terms, Refunds and Shipping pages are plain-language drafts. **Have
 1. Import the project on Vercel. It is a standard Next.js project, and `vercel.json` already puts the server code in Singapore (`sin1`), the closest region to Bengaluru.
 2. Add the environment variables (next section) for **Production**. Redeploy after every change: a variable only reaches new deployments.
 3. Turn on **Analytics** (Project > Analytics). The site already sends page views and the events listed below.
-4. Add the domain, then redeploy. The site's links, share previews and "Tell a friend" link follow the project's production domain by themselves: the `.vercel.app` address until a custom domain is added, then that domain. To pin an address instead, set `NEXT_PUBLIC_SITE_URL` (for example `https://brukn.in`, with no slash at the end).
+4. Add the domain, then redeploy. The site's links and share previews follow the project's production domain by themselves: the `.vercel.app` address until a custom domain is added, then that domain. To pin an address instead, set `NEXT_PUBLIC_SITE_URL` (for example `https://brukn.in`, with no slash at the end).
 5. A business site needs the **Pro** plan: the free Hobby plan is for personal, non-commercial use only.
 6. Add a **Firewall** rate-limit rule for `POST /api/waitlist`, for example 30 requests per minute per IP. The form has its own limit of 40 sign-ups per hour per network address (a clock hour), but the Firewall stops a flood before it costs any function time.
 
@@ -105,14 +104,14 @@ The tables create themselves on the first sign-up. Even so, **run `db/schema.sql
 
 | Table | Holds |
 |---|---|
-| `waitlist_signups` | One row per person. `contact` is unique, so signing up twice keeps the first place in the queue. |
+| `waitlist_signups` | One row per email address. Phone and email are required; signing up again with the same email keeps the first place in the queue. |
 | `waitlist_consent_text` | Every version of the consent wording people agreed to |
 | `waitlist_rate` | Scrambled network addresses for the rate limit. Kept for one day. |
 
 To read or export the list, use Neon's **Tables** view, or this query in the SQL Editor:
 
 ```sql
-SELECT id, created_at AT TIME ZONE 'Asia/Kolkata' AS joined, name, channel, contact, utm_source, utm_campaign
+SELECT id, created_at AT TIME ZONE 'Asia/Kolkata' AS joined, name, phone, email, utm_source, utm_campaign
 FROM waitlist_signups ORDER BY id;
 ```
 
@@ -134,8 +133,8 @@ Page views, plus these events:
 |---|---|---|
 | `story_scene` | The first time each scene of the film shows in a visit | `scene`: hero, craving, tear, pour, stir, microwave, gooey, end |
 | `cta_click` | A "Join the waitlist" button is tapped | `location` |
-| `waitlist_signup` | A sign-up succeeds | `channel` |
-| `contact_start` | Someone opens WhatsApp or email from the Contact page | `via`, `topic` |
+| `waitlist_signup` | A sign-up succeeds | — |
+| `contact_start` | Someone starts an email from the Contact page | `via`, `topic` |
 
 `story_scene` shows how far people watch, but it adds up to 8 events per full viewing. Check that your Analytics plan's event allowance covers the ad traffic, or remove the `onScene` line in `components/home/StoryRoot.tsx`.
 
@@ -160,21 +159,20 @@ Run these against the production address. Preview deployments may sit behind Ver
    V=$(curl -s "$SITE/" | grep -o 'name="consentVersion" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')
    for i in 1 2 3 4 5 6 7 8; do
      curl -s -X POST "$SITE/api/waitlist" -H 'content-type: application/json' -H "origin: $SITE" \
-       -d "{\"name\":\"Race $i\",\"channel\":\"email\",\"contact\":\"race-$i@example.com\",\"consent\":true,\"consentVersion\":\"$V\",\"elapsedMs\":5000,\"noAds\":true}" &
+       -d "{\"name\":\"Race $i\",\"phone\":\"987654321$i\",\"email\":\"race-$i@example.com\",\"consent\":true,\"consentVersion\":\"$V\",\"elapsedMs\":5000,\"noAds\":true}" &
    done; wait
    ```
 
    Expect eight answers with `"ok":true` and eight different `position` values. These count against the rate limit (40 per hour per network address).
-2. The Google Sheet shows the test rows within seconds. Signing up again with the same contact adds no new row.
-3. **On a phone, on mobile data, inside the Instagram app:** open the ad link and sign up with a real number. The page shows "You're number N on the list." The address bar must never show a name or number.
+2. The Google Sheet shows the test rows within seconds. Signing up again with the same email adds no new row.
+3. **On a phone, on mobile data, inside the Instagram app:** open the ad link and sign up with a real phone number and email. The page shows "You're number N on the list." The address bar must never show personal details.
 4. In Events Manager, with the test code set on a Preview deployment, open Test events. Expect `PageView` on load, then after a sign-up one `Lead` from the browser and one from the server, marked as de-duplicated. Open the browser `Lead`: it must list no customer information parameters (if it does, Automatic advanced matching is on in the Pixel's Settings: switch it off).
 5. Vercel Analytics shows the visit and a `waitlist_signup` event.
 6. On the privacy page, switch ad measurement off and reload. The page must make no request to `connect.facebook.net`.
-7. The WhatsApp button opens a chat with the message filled in.
-8. Delete the test rows from the database and from the Sheet:
+7. Delete the test rows from the database and from the Sheet:
 
    ```sql
-   DELETE FROM waitlist_signups WHERE contact LIKE '%@example.com';
+   DELETE FROM waitlist_signups WHERE email LIKE '%@example.com';
    ```
 
 ---

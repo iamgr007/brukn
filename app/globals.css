@@ -681,10 +681,6 @@ body[data-menu-open="1"] .site-header::before { opacity: 0; }
 
 .form { display: grid; gap: 16px; position: relative; z-index: 1; }
 .field { display: grid; gap: 7px; }
-/* Before the form's script starts, the WhatsApp/Email switch swaps the boxes in CSS alone (afterwards the
-   form sets hidden itself, which also covers browsers without :has()). */
-.form:has(input[name="channel"][value="email"]:checked) .field--phone,
-.form:has(input[name="channel"][value="whatsapp"]:checked) .field--email { display: none; }
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field legend { padding: 0; margin-bottom: 7px; }
 .field__label { font-weight: 700; font-size: .9375rem; }
@@ -754,7 +750,7 @@ fieldset.field legend { padding: 0; margin-bottom: 7px; }
 .joined .btn { margin-top: 20px; }
 
 /* ==========================================================================
-   Footer + floating WhatsApp
+   Footer
    ========================================================================== */
 .site-footer { background: var(--walnut); color: #E9DCC8; padding: 56px 0 calc(34px + env(safe-area-inset-bottom, 0px)); position: relative; }
 .site-footer::before { content: ""; position: absolute; left: var(--pad); right: var(--pad); top: 0; border-top: 1.5px dashed rgba(217, 160, 107, .35); }
@@ -768,21 +764,6 @@ fieldset.field legend { padding: 0; margin-bottom: 7px; }
 .footer__notice { margin-top: 14px; font-size: .875rem; line-height: 1.5; color: #CDBBA3; max-width: 60ch; }
 .footer__notice a { color: var(--honey); font-weight: 600; }
 @media (min-width: 720px) { .footer__cols { grid-template-columns: 1.4fr 1fr 1fr; } }
-
-.wa-float {
-  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 80;
-  display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%;
-  background: var(--walnut); color: var(--cream); text-decoration: none;
-  box-shadow: 0 14px 30px -12px rgba(46, 32, 23, .8), inset 0 0 0 1.5px rgba(217, 160, 107, .5);
-  transition: transform .3s var(--ease-out), opacity .3s, visibility 0s;
-}
-.wa-float:hover { transform: translateY(-2px) scale(1.04); }
-.wa-float svg { width: 28px; height: 28px; }
-/* Tucked away it also leaves the tab order and the screen reader: hidden once the fade has finished. */
-.wa-float[data-tucked="1"], html[data-story="pinned"] .wa-float {
-  transform: translateY(90px); opacity: 0; pointer-events: none; visibility: hidden;
-  transition: transform .3s var(--ease-out), opacity .3s, visibility 0s .3s;
-}
 
 /* ==========================================================================
    Inner pages (how-to, story, faq, contact, policies)

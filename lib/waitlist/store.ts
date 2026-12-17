@@ -1,7 +1,6 @@
 // Where waitlist sign-ups are kept: a Neon Postgres database.
 //
-// - One row per person. The WhatsApp number or email is unique, so submitting
-//   twice never creates a second place in the queue.
+// - One row per email address. Submitting again never creates a second place in the queue.
 // - "You're number N" is a real count: the people who signed up before you,
 //   plus one. Nothing is ever added to it. (Bringing an older list across?
 //   Import those rows into this table: see README.)
@@ -14,12 +13,11 @@
 import "server-only";
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { CONSENT_LABEL, CONSENT_NOTICE, CONSENT_VERSION } from "@/lib/waitlist/consent";
-import type { Channel } from "@/lib/waitlist/validate";
 
 export type Signup = {
   name: string;
-  channel: Channel;
-  contact: string; // +91XXXXXXXXXX or a lower-cased email
+  phone: string; // +91XXXXXXXXXX
+  email: string; // lower-cased
   consentVersion: string;
   eventId: string;
   utmSource: string | null;
@@ -44,8 +42,8 @@ export type SheetRow = {
   id: string;
   joined_ist: string;
   name: string;
-  channel: string;
-  contact: string;
+  phone: string | null;
+  email: string | null;
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
@@ -90,6 +88,8 @@ function ensureTables(sql: Sql): Promise<void> {
           name            text        NOT NULL CHECK (char_length(name) BETWEEN 1 AND 80),
           channel         text        NOT NULL CHECK (channel IN ('whatsapp', 'email')),
           contact         text        NOT NULL CHECK (char_length(contact) BETWEEN 5 AND 254),
+          phone           text,
+          email           text,
           consent_version text        NOT NULL,
           consent_at      timestamptz NOT NULL DEFAULT now(),
           utm_source      text,
@@ -107,6 +107,10 @@ function ensureTables(sql: Sql): Promise<void> {
           sheet_synced_at timestamptz,
           CONSTRAINT waitlist_signups_contact_key UNIQUE (contact)
         )`,
+      sql`ALTER TABLE waitlist_signups ADD COLUMN IF NOT EXISTS phone text`,
+      sql`ALTER TABLE waitlist_signups ADD COLUMN IF NOT EXISTS email text`,
+      sql`UPDATE waitlist_signups SET phone = contact WHERE phone IS NULL AND channel = 'whatsapp'`,
+      sql`UPDATE waitlist_signups SET email = contact WHERE email IS NULL AND channel = 'email'`,
       sql`
         CREATE INDEX IF NOT EXISTS waitlist_signups_unsynced_idx
           ON waitlist_signups (id) WHERE sheet_synced_at IS NULL`,
@@ -141,7 +145,7 @@ function ensureTables(sql: Sql): Promise<void> {
 
 // --- Local development stand-in (never used in production) -----------------------------
 const dev = {
-  rows: [] as { contact: string; eventId: string }[],
+  rows: [] as { email: string; eventId: string }[],
   hits: new Map<string, number>(),
   warned: false,
 };
@@ -200,10 +204,10 @@ export async function consentVersionKnown(version: string): Promise<boolean> {
 // --- Sign-ups -----------------------------------------------------------------------
 export async function saveSignup(s: Signup): Promise<SaveResult> {
   if (requireStore() === "memory") {
-    let index = dev.rows.findIndex((r) => r.contact === s.contact);
+    let index = dev.rows.findIndex((r) => r.email === s.email);
     const created = index === -1;
     if (created) {
-      dev.rows.push({ contact: s.contact, eventId: s.eventId });
+      dev.rows.push({ email: s.email, eventId: s.eventId });
       index = dev.rows.length - 1;
     }
     return { created, position: index + 1, eventId: dev.rows[index].eventId };
@@ -212,7 +216,7 @@ export async function saveSignup(s: Signup): Promise<SaveResult> {
   const sql = db();
   await ensureTables(sql);
   // One round trip, one transaction.
-  // - The insert is idempotent: a second submission of the same contact updates the existing row.
+  // - Email is the unique contact key: a second submission updates the existing row.
   // - The position is a count of the rows ahead (ids have gaps, so the id itself is never shown).
   //   The outer SELECT cannot see the row being inserted, so "count + 1" is right for new and
   //   returning people alike.
@@ -224,10 +228,10 @@ export async function saveSignup(s: Signup): Promise<SaveResult> {
     sql`SELECT pg_advisory_xact_lock(7421001)`,
     sql`
       WITH up AS (
-        INSERT INTO waitlist_signups (name, channel, contact, consent_version,
+        INSERT INTO waitlist_signups (name, channel, contact, phone, email, consent_version,
                                       utm_source, utm_medium, utm_campaign, utm_content, utm_term,
                                       meta_click, referrer, landing_path, event_id)
-        VALUES (${s.name}, ${s.channel}, ${s.contact}, ${s.consentVersion},
+        VALUES (${s.name}, 'email', ${s.email}, ${s.phone}, ${s.email}, ${s.consentVersion},
                 ${s.utmSource}, ${s.utmMedium}, ${s.utmCampaign}, ${s.utmContent}, ${s.utmTerm},
                 ${s.metaClick}, ${s.referrer}, ${s.landingPath}, ${s.eventId})
         ON CONFLICT (contact) DO UPDATE
@@ -254,7 +258,7 @@ export async function unsyncedForSheet(limit = 50): Promise<SheetRow[]> {
   return (await db()`
     SELECT id::text AS id,
            to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') AS joined_ist,
-           name, channel, contact,
+           name, phone, email,
            utm_source, utm_medium, utm_campaign, utm_content, meta_click, referrer, landing_path
     FROM waitlist_signups
     WHERE sheet_synced_at IS NULL

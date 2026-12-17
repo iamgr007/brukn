@@ -8,11 +8,11 @@
 
 /** Shown by itself, directly above the tick box. Followed by a link to the privacy page. */
 export const CONSENT_NOTICE =
-  "We use your name and your number or email for one thing: to save your place and message you when the first batch is ready. Want out? Message us “remove me” and you are deleted.";
+  "We use your name, mobile number and email address to save your place and contact you about the first batch. To leave the waitlist, email us “remove me” and we will delete your details.";
 
 /** The tick-box label. The box is never ticked for the visitor. */
 export const CONSENT_LABEL =
-  "Yes, add me. BRUKN can message me on WhatsApp or email about the first batch. I’m 18 or older.";
+  "Yes, BRUKN may contact me by phone or email about the first batch. I’m 18 or older.";
 
 function fingerprint(text: string): string {
   // FNV-1a, 32 bit. Not security: just a short, stable name for one exact wording.

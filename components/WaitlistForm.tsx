@@ -8,10 +8,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Check } from "@/components/icons";
-import { site, whatsappUrl } from "@/lib/site";
 import { attribution, trackLead } from "@/lib/tracking";
 import { CONSENT_LABEL, CONSENT_NOTICE, CONSENT_VERSION } from "@/lib/waitlist/consent";
-import { cleanName, messages, normaliseEmail, normaliseIndianMobile, type Channel, type WaitlistError } from "@/lib/waitlist/validate";
+import { cleanName, messages, normaliseEmail, normaliseIndianMobile, type WaitlistError } from "@/lib/waitlist/validate";
 
 // The server refuses anything sent sooner than 2 s after the form appeared (a cheap bot filter).
 // A real person is never that fast, but if they are, the request simply waits out the difference.
@@ -72,37 +71,25 @@ function save(value: Saved) {
 
 const noSaved = () => null;
 
-// True once this runs in the browser; false in the server's HTML (and while React takes it over).
-const noSubscribe = () => () => {};
-const inBrowser = () => true;
-const onServer = () => false;
-
 // --- The form ------------------------------------------------------------------------
 type FieldName = "name" | "phone" | "email" | "consent";
 type Errors = Partial<Record<FieldName, string>>;
-type Status = { text: string; offerWhatsapp: boolean; name: string } | null;
+type Status = { text: string } | null;
 
 type ApiReply = { ok?: boolean; created?: boolean; position?: number; eventId?: string; error?: WaitlistError };
 
 export function WaitlistForm() {
   const saved = useSyncExternalStore(subscribe, readSaved, noSaved);
-  const [channel, setChannel] = useState<Channel>("whatsapp");
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
-  const hydrated = useSyncExternalStore(noSubscribe, inBrowser, onServer);
 
-  const formRef = useRef<HTMLFormElement>(null);
   const joinedRef = useRef<HTMLParagraphElement>(null);
   const startedAt = useRef(0);
   const justJoined = useRef(false);
 
   useEffect(() => {
     startedAt.current = Date.now();
-    // The WhatsApp/Email switch works before this script starts (CSS in globals.css), so a slow phone
-    // may already have picked Email: keep that choice.
-    const picked = formRef.current?.querySelector<HTMLInputElement>('input[name="channel"]:checked');
-    if (picked?.value === "email") setChannel("email");
   }, []);
 
   // After a fresh sign-up, move focus to the confirmation line itself, so screen readers read
@@ -115,13 +102,14 @@ export function WaitlistForm() {
   }, [saved]);
 
   // Things the person can fix are shown at the field; everything else gets one honest line.
-  function showError(code: WaitlistError | undefined, name: string) {
+  function showError(code: WaitlistError | undefined) {
     if (code === "invalid_name") setErrors({ name: messages.name });
-    else if (code === "invalid_contact") setErrors(channel === "whatsapp" ? { phone: messages.phone } : { email: messages.email });
+    else if (code === "invalid_phone") setErrors({ phone: messages.phone });
+    else if (code === "invalid_email") setErrors({ email: messages.email });
     else if (code === "consent_required") setErrors({ consent: messages.consent });
-    else if (code === "rate_limited") setStatus({ text: messages.rateLimited, offerWhatsapp: true, name });
-    else if (code === "stale_page") setStatus({ text: messages.stale, offerWhatsapp: false, name });
-    else setStatus({ text: messages.retry, offerWhatsapp: true, name });
+    else if (code === "rate_limited") setStatus({ text: messages.rateLimited });
+    else if (code === "stale_page") setStatus({ text: messages.stale });
+    else setStatus({ text: messages.retry });
   }
 
   const clearError = (name: FieldName) => {
@@ -144,15 +132,19 @@ export function WaitlistForm() {
     const found: Errors = {};
     const name = cleanName(data.get("name"));
     if (!name) found.name = messages.name;
-    const phone = channel === "whatsapp" ? normaliseIndianMobile(data.get("phone")) : null;
-    const email = channel === "email" ? normaliseEmail(data.get("email")) : null;
-    if (channel === "whatsapp" && !phone) found.phone = messages.phone;
-    if (channel === "email" && !email) found.email = messages.email;
+    const phone = normaliseIndianMobile(data.get("phone"));
+    const email = normaliseEmail(data.get("email"));
+    if (!phone) found.phone = messages.phone;
+    if (!email) found.email = messages.email;
     if (data.get("consent") !== "yes") found.consent = messages.consent;
     setErrors(found);
     const firstBad = (["name", "phone", "email", "consent"] as const).find((k) => found[k]);
     if (firstBad) {
       form.querySelector<HTMLElement>(`[name="${firstBad}"]`)?.focus();
+      return;
+    }
+    if (!name || !phone || !email) {
+      setStatus({ text: messages.retry });
       return;
     }
 
@@ -163,8 +155,8 @@ export function WaitlistForm() {
     const payload = {
       ...attribution(),
       name,
-      channel,
-      contact: channel === "whatsapp" ? phone : email,
+      phone,
+      email,
       consent: true,
       consentVersion: CONSENT_VERSION,
       trap: String(data.get("contact_me_by_fax_only") ?? ""), // honeypot, must stay empty
@@ -187,16 +179,16 @@ export function WaitlistForm() {
         body = null;
       }
       if (!res.ok || !body || body.ok !== true) {
-        showError(body?.error, name ?? "");
+        showError(body?.error);
         return;
       }
       const position = Number(body.position);
       // Only a brand-new sign-up counts as a lead. Someone already on the list just sees their number again.
-      if (body.created === true) trackLead({ eventId: body.eventId, channel });
+      if (body.created === true) trackLead({ eventId: body.eventId });
       justJoined.current = true;
       save({ position: Number.isInteger(position) && position > 0 ? position : null });
     } catch {
-      setStatus({ text: messages.offline, offerWhatsapp: true, name: name ?? "" });
+      setStatus({ text: messages.offline });
     } finally {
       window.clearTimeout(timer);
       setBusy(false);
@@ -204,7 +196,6 @@ export function WaitlistForm() {
   }
 
   if (saved) {
-    const shareText = site.shareMessage ? `${site.shareMessage} ${site.url}` : "";
     return (
       <div className="joined">
         <span className="joined__badge" aria-hidden="true">
@@ -220,21 +211,14 @@ export function WaitlistForm() {
           )}
         </p>
         <p>First batch in Bengaluru. Waitlist gets it first.</p>
-        {shareText ? (
-          <a className="btn btn--wide" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} rel="noopener noreferrer">
-            Tell a friend on WhatsApp
-          </a>
-        ) : null}
       </div>
     );
   }
 
-  const waFallback = status?.offerWhatsapp ? whatsappUrl(`Hi BRUKN! Please add me to the waitlist. My name is ${status.name}.`) : "";
-
   return (
     // method and action matter only before this script starts: then the browser posts the form to
     // the API (never putting the fields in the page address) and the server answers with a small page.
-    <form className="form" method="post" action="/api/waitlist" onSubmit={onSubmit} noValidate ref={formRef}>
+    <form className="form" method="post" action="/api/waitlist" onSubmit={onSubmit} noValidate>
       <input type="hidden" name="consentVersion" value={CONSENT_VERSION} />
       <div className="field">
         <label className="field__label" htmlFor="wl-name">
@@ -251,10 +235,10 @@ export function WaitlistForm() {
           maxLength={80}
           required
           onKeyDown={(e) => {
-            // The keyboard's "next" key moves on to the contact box; it does not send the form half-filled.
+            // Move to the first contact field without submitting a half-filled form.
             if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            document.getElementById(channel === "whatsapp" ? "wl-phone" : "wl-email")?.focus();
+            document.getElementById("wl-phone")?.focus();
           }}
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? "wl-name-error" : undefined}
@@ -267,25 +251,9 @@ export function WaitlistForm() {
         ) : null}
       </div>
 
-      <fieldset className="field">
-        <legend className="field__label">Where should we reach you?</legend>
-        <div className="segmented">
-          <label>
-            <input type="radio" name="channel" value="whatsapp" defaultChecked onChange={() => setChannel("whatsapp")} />
-            <span>WhatsApp</span>
-          </label>
-          <label>
-            <input type="radio" name="channel" value="email" onChange={() => setChannel("email")} />
-            <span>Email</span>
-          </label>
-        </div>
-      </fieldset>
-
-      {/* Until the script starts, CSS shows the box that matches the switch and both boxes are sent;
-          the server reads the one the switch names. */}
-      <div className="field field--phone" hidden={hydrated && channel !== "whatsapp"}>
+      <div className="field field--phone">
         <label className="field__label" htmlFor="wl-phone">
-          WhatsApp number
+          Mobile number
         </label>
         <div className="input-group" data-invalid={errors.phone ? "1" : undefined}>
           <span className="input-group__prefix" aria-hidden="true">
@@ -298,8 +266,14 @@ export function WaitlistForm() {
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            enterKeyHint="done"
+            enterKeyHint="next"
             placeholder="98765 43210"
+            required
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              document.getElementById("wl-email")?.focus();
+            }}
             aria-invalid={errors.phone ? true : undefined}
             aria-describedby={errors.phone ? "wl-phone-hint wl-phone-error" : "wl-phone-hint"}
             onInput={() => clearError("phone")}
@@ -315,7 +289,7 @@ export function WaitlistForm() {
         ) : null}
       </div>
 
-      <div className="field field--email" hidden={hydrated && channel !== "email"}>
+      <div className="field field--email">
         <label className="field__label" htmlFor="wl-email">
           Email
         </label>
@@ -331,6 +305,7 @@ export function WaitlistForm() {
           spellCheck={false}
           enterKeyHint="done"
           placeholder="you@example.com"
+          required
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "wl-email-error" : undefined}
           onInput={() => clearError("email")}
@@ -378,21 +353,7 @@ export function WaitlistForm() {
       </button>
 
       <p className="form__status" role="status" aria-live="polite" data-kind={status ? "error" : undefined}>
-        {status ? (
-          <>
-            {status.text}
-            {waFallback ? (
-              <>
-                {" "}
-                Or{" "}
-                <a className="textlink" href={waFallback} rel="noopener noreferrer">
-                  message us on WhatsApp
-                </a>
-                .
-              </>
-            ) : null}
-          </>
-        ) : null}
+        {status?.text ?? ""}
       </p>
     </form>
   );

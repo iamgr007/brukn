@@ -3,7 +3,9 @@
 
 const SPREADSHEET_ID = '1TfmIz4z7Wun1LLmcwo6O5ppX3k1BwbOQTcBEh978tsY';
 const SHEET_GID = 2118524690;
-const COLUMNS = ['id', 'joined_ist', 'name', 'channel', 'contact', 'utm_source', 'utm_medium',
+const COLUMNS = ['id', 'joined_ist', 'name', 'phone', 'email', 'utm_source', 'utm_medium',
+  'utm_campaign', 'utm_content', 'meta_click', 'referrer', 'landing_path'];
+const LEGACY_COLUMNS = ['id', 'joined_ist', 'name', 'channel', 'contact', 'utm_source', 'utm_medium',
   'utm_campaign', 'utm_content', 'meta_click', 'referrer', 'landing_path'];
 
 function doPost(e) {
@@ -34,19 +36,24 @@ function appendRows_(rows) {
     });
     if (!sheet) throw new Error('target sheet tab not found');
 
-    if (sheet.getLastRow() === 0) {
+    const last = sheet.getLastRow();
+    if (last === 0) {
       sheet.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS]);
     } else {
       const headers = sheet.getRange(1, 1, 1, COLUMNS.length).getValues()[0];
-      if (COLUMNS.some(function (column, index) { return headers[index] !== column; })) {
+      if (COLUMNS.every(function (column, index) { return headers[index] === column; })) {
+        // Current schema.
+      } else if (LEGACY_COLUMNS.every(function (column, index) { return headers[index] === column; })) {
+        migrateLegacyRows_(sheet, last);
+      } else {
         throw new Error('target sheet headers do not match the waitlist columns');
       }
     }
 
-    const last = sheet.getLastRow();
+    const syncedLast = sheet.getLastRow();
     const seen = new Set();
-    if (last > 1) {
-      sheet.getRange(2, 1, last - 1, 1).getValues().forEach(function (row) {
+    if (syncedLast > 1) {
+      sheet.getRange(2, 1, syncedLast - 1, 1).getValues().forEach(function (row) {
         seen.add(String(row[0]));
       });
     }
@@ -67,6 +74,25 @@ function appendRows_(rows) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function migrateLegacyRows_(sheet, last) {
+  const rows = last > 1 ? sheet.getRange(2, 1, last - 1, LEGACY_COLUMNS.length).getValues() : [];
+  const migrated = rows.map(function (row) {
+    const channel = String(row[3]);
+    if (channel !== 'whatsapp' && channel !== 'email') throw new Error('legacy row has an unknown channel');
+    const contact = row[4];
+    const next = [
+      row[0], row[1], row[2],
+      channel === 'whatsapp' ? contact : '',
+      channel === 'email' ? contact : '',
+      row[5], row[6], row[7], row[8], row[9], row[10], row[11],
+    ];
+    return next.map(function (value, index) {
+      return cell_(value, COLUMNS[index]);
+    });
+  });
+  sheet.getRange(1, 1, migrated.length + 1, COLUMNS.length).setValues([COLUMNS].concat(migrated));
 }
 
 function cell_(value, column) {

@@ -35,7 +35,7 @@ export default function PrivacyPage() {
         <h2>What we collect when you join the waitlist</h2>
         <ul>
           <li>Your name.</li>
-          <li>Your WhatsApp number or your email address, whichever you choose.</li>
+          <li>Your mobile number and email address.</li>
           <li>The date you joined and the exact wording you agreed to.</li>
           <li>How you found us: the campaign tags on the link you tapped, the site that sent you here, and whether you came from a Facebook or Instagram link.</li>
         </ul>
@@ -65,7 +65,7 @@ export default function PrivacyPage() {
           <li>Neon runs the database where the waitlist is kept.</li>
           {sheet ? <li>Google holds a private spreadsheet copy of the waitlist that only we can open.</li> : null}
           {pixel ? <li>Meta measures our ads, as described above.</li> : null}
-          <li>WhatsApp or your email provider carries the messages we send you.</li>
+          <li>Your phone carrier or email provider may carry the messages we send you.</li>
         </ul>
         <p>These services keep data on servers outside India.</p>
 
@@ -75,9 +75,9 @@ export default function PrivacyPage() {
         <h2 id="choices">Your choices</h2>
         <ul>
           <li>
-            Leave the waitlist: message us &ldquo;remove me&rdquo; and we delete your details{sheet ? " from the database and the spreadsheet" : ""}. <ContactLine message="remove me" />
+            Leave the waitlist: email us &ldquo;remove me&rdquo; and we delete your details{sheet ? " from the database and the spreadsheet" : ""}. <ContactLine message="remove me" />
           </li>
-          <li>Fix a detail: message us and we will correct it.</li>
+          <li>Fix a detail: email us and we will correct it.</li>
           {pixel ? <li>Switch off ad measurement on this device with the button below.</li> : null}
         </ul>
         {pixel ? <AdsOptOut /> : null}
